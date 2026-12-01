@@ -29,13 +29,30 @@ public partial class App : Application
         var exitRequested = e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase);
         var startInTray = e.Args.Contains(StartWithWindows.TrayArgument, StringComparer.OrdinalIgnoreCase);
 
-        _singleInstance = new Mutex(initiallyOwned: true, "AWXDownloader.SingleInstance", out var isFirst);
+        // Used by the installer and uninstaller: connect or disconnect the browsers, then leave. No window.
+        if (e.Args.Contains("--register-browsers", StringComparer.OrdinalIgnoreCase) || e.Args.Contains("--unregister-browsers", StringComparer.OrdinalIgnoreCase))
+        {
+            var exitCode = 0;
+            try
+            {
+                if (e.Args.Contains("--register-browsers", StringComparer.OrdinalIgnoreCase)) BrowserRegistration.Register(AppContext.BaseDirectory);
+                else BrowserRegistration.Unregister(AppContext.BaseDirectory);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                exitCode = 1;
+            }
+            Shutdown(exitCode);
+            return;
+        }
+
+        _singleInstance = new Mutex(initiallyOwned: true, AppIdentity.MutexName, out var isFirst);
         if (!isFirst)
         {
             // Another copy is already running: pass the request on and leave.
             _singleInstance.Dispose();
             _singleInstance = null;
-            var request = exitRequested ? new IpcRequest { Type = "exit" }
+            var request = exitRequested ? new IpcRequest { Type = "exit", From = AppContext.BaseDirectory }
                 : url is null ? new IpcRequest { Type = "show" }
                 : new IpcRequest { Type = "add", Url = url };
             try { Ipc.SendAsync(request, TimeSpan.FromSeconds(3)).GetAwaiter().GetResult(); }
@@ -51,7 +68,10 @@ public partial class App : Application
         }
 
         _manager = new DownloadManager(DownloadManager.DefaultDataDirectory);
+        Theme.Apply(_manager.Settings.Theme);
+        L.Load(_manager.Settings.Language);
         _manager.ItemCompleted += OnItemCompleted;
+        _manager.ItemScanned += OnItemScanned;
         _manager.QueueFinished += OnQueueFinished;
 
         _window = new MainWindow(_manager);
@@ -88,7 +108,17 @@ public partial class App : Application
                 Dispatcher.BeginInvoke(() => _window?.HandleBrowserRequest(request));
                 return new IpcResponse(true);
 
+            case "addMany":
+                var links = (request.Urls ?? new List<string>()).Where(IsWebAddress).Take(BatchUrls.MaxUrls).ToList();
+                if (links.Count == 0) return new IpcResponse(false, "No web addresses were sent.");
+                request.Urls = links;
+                Dispatcher.BeginInvoke(() => _window?.HandleLinkList(request));
+                return new IpcResponse(true);
+
             case "exit":
+                // Only the copy in this same folder may ask this one to exit (see IpcRequest.From).
+                if (!request.ExitAppliesTo(AppContext.BaseDirectory))
+                    return new IpcResponse(false, "The running copy of AWX Downloader is a different one, so it was left running.");
                 Dispatcher.BeginInvoke(ExitApp);
                 return new IpcResponse(true);
 
@@ -102,18 +132,18 @@ public partial class App : Application
     private void CreateTrayIcon()
     {
         var menu = new Forms.ContextMenuStrip();
-        var open = menu.Items.Add($"Open {Name}", null, (_, _) => _window?.BringToFront());
+        var open = menu.Items.Add(L.F("Open {0}", Name), null, (_, _) => _window?.BringToFront());
         open.Font = new System.Drawing.Font(open.Font, System.Drawing.FontStyle.Bold);
-        menu.Items.Add("Add download…", null, (_, _) =>
+        menu.Items.Add(L.T("Add download…"), null, (_, _) =>
         {
             _window?.BringToFront();
             _window?.ShowAddDialog(new AddRequest(""));
         });
         menu.Items.Add(new Forms.ToolStripSeparator());
-        var startQueue = menu.Items.Add("Start queue", null, (_, _) => _manager?.StartQueue());
-        var stopQueue = menu.Items.Add("Stop queue", null, (_, _) => _manager?.StopQueue());
+        var startQueue = menu.Items.Add(L.T("Start queue"), null, (_, _) => _manager?.StartQueue());
+        var stopQueue = menu.Items.Add(L.T("Stop queue"), null, (_, _) => _manager?.StopQueue());
         menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) => ExitApp());
+        menu.Items.Add(L.T("Exit"), null, (_, _) => ExitApp());
         menu.Opening += (_, _) =>
         {
             startQueue.Enabled = _manager is { QueueRunning: false } && _manager.Items.Any(i => i.State == DownloadState.Queued);
@@ -142,7 +172,7 @@ public partial class App : Application
         var active = items.Where(i => i.State == DownloadState.Downloading).ToList();
         var text = active.Count == 0
             ? Name
-            : $"{Name}\n{active.Count} downloading · {Format.Bytes((long)active.Sum(i => i.SpeedBytesPerSecond))}/s";
+            : Name + "\n" + L.F("{0} downloading · {1}/s", active.Count, Format.Bytes((long)active.Sum(i => i.SpeedBytesPerSecond)));
         _tray.Text = text.Length > 63 ? text[..63] : text; // Windows limits tray tooltips to 63 characters
     }
 
@@ -150,14 +180,21 @@ public partial class App : Application
     {
         if (_trayHintShown || _tray is null) return;
         _trayHintShown = true;
-        _tray.ShowBalloonTip(5000, $"{Name} is still running",
-            "Downloads carry on in the background. Right-click this icon and choose Exit to quit.", Forms.ToolTipIcon.None);
+        _tray.ShowBalloonTip(5000, L.F("{0} is still running", Name),
+            L.T("Downloads carry on in the background. Right-click this icon and choose Exit to quit."), Forms.ToolTipIcon.None);
     }
 
     private void OnItemCompleted(DownloadItem item) => Dispatcher.BeginInvoke(() =>
     {
         if (_manager is { Settings.NotifyWhenDownloadFinishes: true } && _tray is not null)
-            _tray.ShowBalloonTip(4000, "Download finished", item.FileName, Forms.ToolTipIcon.None);
+            _tray.ShowBalloonTip(4000, L.T("Download finished"), item.FileName, Forms.ToolTipIcon.None);
+    });
+
+    private void OnItemScanned(DownloadItem item) => Dispatcher.BeginInvoke(() =>
+    {
+        // A clean result needs no interruption; a reported threat always does.
+        if (item.ScanStatus == ScanStatus.ThreatReported)
+            _tray?.ShowBalloonTip(10000, L.T("Virus scanner warning"), L.F("{0}: the virus scanner reported a threat. Do not open this file.", item.FileName), Forms.ToolTipIcon.Warning);
     });
 
     // ---- when the queue finishes ---------------------------------------------------------
@@ -169,15 +206,15 @@ public partial class App : Application
         if (action == QueueFinishedAction.Nothing)
         {
             if (_manager.Settings.NotifyWhenDownloadFinishes)
-                _tray?.ShowBalloonTip(4000, "Queue finished", "All queued downloads are done.", Forms.ToolTipIcon.None);
+                _tray?.ShowBalloonTip(4000, L.T("Queue finished"), L.T("All queued downloads are done."), Forms.ToolTipIcon.None);
             return;
         }
 
         var (description, nowLabel) = action switch
         {
-            QueueFinishedAction.CloseApp => ("close", "Close now"),
-            QueueFinishedAction.Sleep => ("put this PC to sleep", "Sleep now"),
-            _ => ("shut down this PC", "Shut down now"),
+            QueueFinishedAction.CloseApp => (L.T("AWX Downloader is about to close in {0} seconds. Choose Cancel to stop that."), L.T("Close now")),
+            QueueFinishedAction.Sleep => (L.T("AWX Downloader is about to put this PC to sleep in {0} seconds. Choose Cancel to stop that."), L.T("Sleep now")),
+            _ => (L.T("AWX Downloader is about to shut down this PC in {0} seconds. Choose Cancel to stop that."), L.T("Shut down now")),
         };
         // Always give the user a chance to stop it: they may be at the PC doing something else.
         if (new CountdownWindow(description, nowLabel).ShowDialog() != true) return;

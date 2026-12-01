@@ -81,6 +81,10 @@ async function start() {
   $('capture').addEventListener('change', (event) =>
     chrome.runtime.sendMessage({ cmd: 'setCapture', value: event.target.checked }));
 
+  $('pageButton').checked = state.pageButton !== false;
+  $('pageButton').addEventListener('change', (event) =>
+    chrome.runtime.sendMessage({ cmd: 'setPageButton', value: event.target.checked }));
+
   if (siteForbidsDownloads(tab?.url)) {
     // Say why nothing is offered, instead of an empty list that looks like a fault.
     $('media').replaceChildren();

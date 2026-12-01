@@ -16,13 +16,15 @@ public partial class BatchWindow : Window
 
     public bool StartNow { get; private set; }
 
-    public BatchWindow(Settings settings)
+    public BatchWindow(Settings settings, string initialText = "")
     {
         InitializeComponent();
+        L.Apply(this);
+        UrlsBox.Text = initialText;
         _defaultDirectory = settings.DefaultDirectory;
         FolderBox.Text = _defaultDirectory;
         FolderHint.Text = settings.SortIntoCategoryFolders
-            ? "Left as it is, each file goes into a subfolder for its type, such as Video or Music."
+            ? L.T("Left as it is, each file goes into a subfolder for its type, such as Video or Music.")
             : "";
         UpdateCount();
         Loaded += (_, _) => UrlsBox.Focus();
@@ -42,23 +44,23 @@ public partial class BatchWindow : Window
             Urls = BatchUrls.Parse(UrlsBox.Text);
             CountText.Text = Urls.Count switch
             {
-                0 => "No web addresses yet",
-                1 => "1 download will be added",
-                _ => $"{Urls.Count} downloads will be added",
+                0 => L.T("No web addresses yet"),
+                1 => L.T("1 download will be added"),
+                _ => L.F("{0} downloads will be added", Urls.Count),
             };
         }
         catch (ArgumentException ex)
         {
             Urls = Array.Empty<string>();
             CountText.Text = "";
-            ShowError(ex.Message);
+            ShowError(L.T(ex.Message));
         }
         NowButton.IsEnabled = QueueButton.IsEnabled = Urls.Count > 0;
     }
 
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Choose where to save" };
+        var dialog = new OpenFolderDialog { Title = L.T("Choose where to save") };
         if (Directory.Exists(FolderBox.Text)) dialog.InitialDirectory = FolderBox.Text;
         if (dialog.ShowDialog(this) == true) FolderBox.Text = dialog.FolderName;
     }
@@ -72,7 +74,7 @@ public partial class BatchWindow : Window
         var folder = FolderBox.Text.Trim();
         if (folder.Length == 0 || !Path.IsPathFullyQualified(folder))
         {
-            ShowError("Choose the folder to save into.");
+            ShowError(L.T("Choose the folder to save into."));
             return;
         }
         Folder = FolderChoice.OrAutomatic(folder, _defaultDirectory);

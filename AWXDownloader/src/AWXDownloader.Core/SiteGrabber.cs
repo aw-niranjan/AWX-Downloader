@@ -47,7 +47,7 @@ public sealed partial class SiteGrabber
         var visited = new HashSet<string>(StringComparer.Ordinal) { PageKey(start) };
         var queue = new Queue<(Uri Page, int Depth)>();
         queue.Enqueue((start, 0));
-        var robots = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var robots = new RobotsRules(ReadPageAsync);
         var pagesRead = 0;
 
         while (queue.Count > 0 && pagesRead < options.MaxPages)
@@ -56,7 +56,7 @@ public sealed partial class SiteGrabber
             var (page, depth) = queue.Dequeue();
 
             // The page the user typed is read regardless; pages found by following links honour robots.txt.
-            if (depth > 0 && !await IsAllowedAsync(page, robots, ct).ConfigureAwait(false)) continue;
+            if (depth > 0 && !await robots.IsAllowedAsync(page, ct).ConfigureAwait(false)) continue;
 
             progress?.Report(new GrabberProgress(pagesRead, files.Count, page.AbsoluteUri));
             var html = await ReadPageAsync(page, ct).ConfigureAwait(false);
@@ -126,32 +126,5 @@ public sealed partial class SiteGrabber
         {
             return null;
         }
-    }
-
-    /// <summary>Checks the site's robots.txt rules for all crawlers. A missing or unreadable file allows everything.</summary>
-    private async Task<bool> IsAllowedAsync(Uri page, Dictionary<string, List<string>> cache, CancellationToken ct)
-    {
-        var origin = page.GetLeftPart(UriPartial.Authority);
-        if (!cache.TryGetValue(origin, out var disallowed))
-        {
-            disallowed = new List<string>();
-            var text = await ReadPageAsync(new Uri(origin + "/robots.txt"), ct).ConfigureAwait(false);
-            if (text is not null)
-            {
-                var applies = false;
-                foreach (var raw in text.Split('\n'))
-                {
-                    var line = raw.Split('#')[0].Trim();
-                    var colon = line.IndexOf(':');
-                    if (colon < 0) continue;
-                    var field = line[..colon].Trim().ToLowerInvariant();
-                    var value = line[(colon + 1)..].Trim();
-                    if (field == "user-agent") applies = value == "*";
-                    else if (field == "disallow" && applies && value.Length > 0) disallowed.Add(value);
-                }
-            }
-            cache[origin] = disallowed;
-        }
-        return !disallowed.Any(prefix => page.PathAndQuery.StartsWith(prefix, StringComparison.Ordinal));
     }
 }

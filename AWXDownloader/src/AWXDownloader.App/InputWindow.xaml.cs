@@ -13,6 +13,7 @@ public partial class InputWindow : Window
     public InputWindow(string title, string prompt, string hint, string initial, string okLabel, Func<string, string?> validate)
     {
         InitializeComponent();
+        L.Apply(this);
         Title = title;
         PromptText.Text = prompt;
         HintText.Text = hint;

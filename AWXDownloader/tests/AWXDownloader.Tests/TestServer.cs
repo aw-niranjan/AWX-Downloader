@@ -81,7 +81,8 @@ public sealed class TestServer : IDisposable
                 var lines = head.Split("\r\n");
                 var target = lines[0].Split(' ')[1];
                 // A client using us as its proxy sends the whole address; serve it by its path.
-                var path = Uri.TryCreate(target, UriKind.Absolute, out var absolute) ? absolute.AbsolutePath : target;
+                // Routes are matched on the path alone, whatever query follows it.
+                var path = Uri.TryCreate(target, UriKind.Absolute, out var absolute) ? absolute.AbsolutePath : target.Split('?')[0];
                 var headers = lines.Skip(1).Where(l => l.Contains(':'))
                     .ToDictionary(l => l[..l.IndexOf(':')].Trim(), l => l[(l.IndexOf(':') + 1)..].Trim(), StringComparer.OrdinalIgnoreCase);
                 headers.TryGetValue("Range", out var range);

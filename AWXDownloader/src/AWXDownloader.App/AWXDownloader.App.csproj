@@ -20,6 +20,8 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <!-- Language files travel beside the app, so one can be added or corrected without rebuilding. -->
+    <Content Include="Languages\*.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- Keep the WPF names (Application, MessageBox, Clipboard...) unambiguous. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

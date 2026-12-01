@@ -1,34 +1,47 @@
 <Window x:Class="AWXDownloader.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AWX Downloader" Height="600" Width="1180" MinWidth="940" MinHeight="400" Icon="app.ico"
-        Background="{StaticResource Canvas}" FontFamily="Segoe UI" WindowStartupLocation="CenterScreen">
+        Title="AWX Downloader" Height="620" Width="1260" MinWidth="940" MinHeight="400" Icon="app.ico"
+        Background="{DynamicResource Canvas}" FontFamily="Segoe UI" Foreground="{DynamicResource Ink}" WindowStartupLocation="CenterScreen"
+        AllowDrop="True" DragOver="OnDragOver" Drop="OnDrop">
     <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="10,8">
-            <DockPanel LastChildFill="False">
-                <Button x:Name="AddButton" Style="{StaticResource PrimaryButton}" Content="Add download" Click="OnAdd" Margin="0,0,10,0" ToolTip="Add a web address to download (Ctrl+N)"/>
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="10,8">
+            <DockPanel>
+                <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Tag="&#xE713;" Content="Settings" Click="OnSettings"/>
+                <WrapPanel VerticalAlignment="Center">
+                <Button x:Name="AddButton" Style="{StaticResource PrimaryButton}" Content="Add download" Click="OnAdd" Margin="0,2,10,2" ToolTip="Add a web address to download (Ctrl+N)"/>
                 <Button Style="{StaticResource ToolButton}" Tag="&#xE8FD;" Content="Add list" Click="OnAddList" ToolTip="Add several addresses at once, or a numbered range"/>
                 <Button Style="{StaticResource ToolButton}" Tag="&#xE774;" Content="Scan page" Click="OnScanPage" ToolTip="Find the files a web page links to"/>
-                <Border Width="1" Background="{StaticResource Line}" Margin="8,4,10,4"/>
+                <Border Width="1" Background="{DynamicResource Line}" Margin="8,4,10,4"/>
                 <Button x:Name="ResumeButton" Style="{StaticResource ToolButton}" Tag="&#xE768;" Content="Resume" Click="OnResume"/>
                 <Button x:Name="PauseButton" Style="{StaticResource ToolButton}" Tag="&#xE769;" Content="Pause" Click="OnPause"/>
                 <Button x:Name="RemoveButton" Style="{StaticResource ToolButton}" Tag="&#xE74D;" Content="Remove" Click="OnRemove"/>
-                <Border Width="1" Background="{StaticResource Line}" Margin="8,4,10,4"/>
+                <Border Width="1" Background="{DynamicResource Line}" Margin="8,4,10,4"/>
                 <Button x:Name="StartQueueButton" Style="{StaticResource ToolButton}" Tag="&#xE768;" Content="Start queue" Click="OnStartQueue" ToolTip="Start everything that is waiting in the queue"/>
                 <Button x:Name="StopQueueButton" Style="{StaticResource ToolButton}" Tag="&#xE71A;" Content="Stop queue" Click="OnStopQueue" ToolTip="Stop the queue; downloads continue next time it starts"/>
-                <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Tag="&#xE713;" Content="Settings" Click="OnSettings"/>
+                </WrapPanel>
             </DockPanel>
         </Border>
 
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="14,7">
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,7">
             <DockPanel LastChildFill="False">
-                <TextBlock x:Name="SummaryText" Foreground="{StaticResource Muted}" FontSize="12"/>
-                <TextBlock x:Name="LimitText" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="SummaryText" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="LimitText" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12"/>
             </DockPanel>
         </Border>
 
-        <ListBox x:Name="Sidebar" DockPanel.Dock="Left" Width="176" BorderThickness="0,0,1,0" BorderBrush="{StaticResource Line}"
-                 Background="{StaticResource Surface}" Padding="6,8" SelectionChanged="OnFilterChanged"
+        <Border DockPanel.Dock="Left" Width="214" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource Line}" Background="{DynamicResource Surface}">
+        <DockPanel>
+            <Grid DockPanel.Dock="Top" Margin="10,10,10,2">
+                <TextBox x:Name="SearchBox" Padding="26,6,7,6" TextChanged="OnSearchChanged" AutomationProperties.Name="Search downloads"
+                         ToolTip="Show only downloads whose name or address contains this text"/>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="12" Foreground="{DynamicResource Muted}"
+                           IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="9,1,0,0"/>
+                <TextBlock x:Name="SearchHint" Text="Search" FontSize="13" Foreground="{DynamicResource Muted}"
+                           IsHitTestVisible="False" VerticalAlignment="Center" Margin="28,0,0,0"/>
+            </Grid>
+        <ListBox x:Name="Sidebar" BorderThickness="0"
+                 Background="{DynamicResource Surface}" Padding="6,8" SelectionChanged="OnFilterChanged"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Show">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
@@ -38,16 +51,16 @@
                             <ControlTemplate TargetType="ListBoxItem">
                                 <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="10,7">
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding Label}" Foreground="{StaticResource Ink}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource Ink}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="#EEF1F4"/>
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentSoft}"/>
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoft}"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -56,40 +69,63 @@
                 </Style>
             </ListBox.ItemContainerStyle>
         </ListBox>
+        </DockPanel>
+        </Border>
 
         <Grid>
             <DataGrid x:Name="List" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
                       HeadersVisibility="Column" GridLinesVisibility="None" RowHeight="40" BorderThickness="0"
-                      Background="{StaticResource Canvas}" RowBackground="{StaticResource Surface}"
+                      Background="{DynamicResource Canvas}" RowBackground="{DynamicResource Surface}"
                       CanUserResizeRows="False" CanUserReorderColumns="False" FontSize="13"
-                      Foreground="{StaticResource Ink}" SelectionChanged="OnSelectionChanged"
-                      MouseDoubleClick="OnRowDoubleClick" HorizontalScrollBarVisibility="Disabled">
+                      Foreground="{DynamicResource Ink}" SelectionChanged="OnSelectionChanged"
+                      MouseDoubleClick="OnRowDoubleClick" HorizontalScrollBarVisibility="Disabled"
+                      Sorting="OnSorting" PreviewMouseLeftButtonDown="OnListMouseDown" PreviewMouseMove="OnListMouseMove">
                 <DataGrid.Resources>
                     <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="{StaticResource Canvas}"/>
-                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                        <Setter Property="Background" Value="{DynamicResource Canvas}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                         <Setter Property="FontSize" Value="12"/>
                         <Setter Property="FontWeight" Value="SemiBold"/>
                         <Setter Property="Padding" Value="10,8"/>
                         <Setter Property="BorderThickness" Value="0,0,0,1"/>
-                        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+                        <Setter Property="ToolTip" Value="Click to sort"/>
+                        <!-- The header text, followed by an arrow showing which way the column is sorted. -->
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding}"/>
+                                        <TextBlock x:Name="Arrow" FontFamily="{StaticResource Icons}" FontSize="9" Margin="6,1,0,0" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding SortDirection, RelativeSource={RelativeSource AncestorType=DataGridColumnHeader}}" Value="Ascending">
+                                            <Setter TargetName="Arrow" Property="Text" Value="&#xE70E;"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding SortDirection, RelativeSource={RelativeSource AncestorType=DataGridColumnHeader}}" Value="Descending">
+                                            <Setter TargetName="Arrow" Property="Text" Value="&#xE70D;"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
                     </Style>
                     <Style TargetType="DataGridRow">
-                        <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                         <Setter Property="BorderThickness" Value="0,0,0,1"/>
                         <Setter Property="ToolTip" Value="{Binding Details}"/>
                         <Style.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#F7F9FA"/>
+                                <Setter Property="Background" Value="{DynamicResource RowHover}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+                                <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
                     <Style TargetType="DataGridCell">
                         <Setter Property="BorderThickness" Value="0"/>
-                        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="DataGridCell">
@@ -101,7 +137,7 @@
                         </Setter>
                         <Style.Triggers>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
@@ -109,10 +145,10 @@
                         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
                     </Style>
                     <Style x:Key="StatusCell" TargetType="TextBlock" BasedOn="{StaticResource Trimmed}">
-                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsFailed}" Value="True">
-                                <Setter Property="Foreground" Value="{StaticResource Danger}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -123,6 +159,7 @@
                         <MenuItem Header="Show in folder" Click="OnShowInFolder"/>
                         <MenuItem Header="Details" Click="OnDetails"/>
                         <MenuItem Header="Convert…" Click="OnConvert"/>
+                        <MenuItem Header="Check for viruses" Click="OnScan"/>
                         <MenuItem Header="Copy address" Click="OnCopyAddress"/>
                         <MenuItem Header="Change address…" Click="OnChangeAddress"/>
                         <Separator/>
@@ -132,28 +169,28 @@
                     </ContextMenu>
                 </DataGrid.ContextMenu>
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="File" Binding="{Binding Name}" Width="*" MinWidth="180" ElementStyle="{StaticResource Trimmed}"/>
-                    <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="150"/>
-                    <DataGridTemplateColumn Header="Progress" Width="170">
+                    <DataGridTextColumn Header="File" Binding="{Binding Name}" SortMemberPath="Name" Width="*" MinWidth="180" ElementStyle="{StaticResource Trimmed}"/>
+                    <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" SortMemberPath="Size" Width="140"/>
+                    <DataGridTemplateColumn Header="Progress" Width="160" CanUserSort="True" SortMemberPath="Progress">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" Width="38" TextAlignment="Right" Foreground="{StaticResource Muted}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding PercentText}" Width="38" TextAlignment="Right" Foreground="{DynamicResource Muted}"/>
                                     <ProgressBar Height="6" Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
-                                                 IsIndeterminate="{Binding IsIndeterminate}" Foreground="{StaticResource Accent}"
-                                                 Background="#E3E6EB" BorderThickness="0"/>
+                                                 IsIndeterminate="{Binding IsIndeterminate}" Foreground="{DynamicResource Accent}"
+                                                 Background="{DynamicResource Track}" BorderThickness="0"/>
                                 </DockPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTextColumn Header="Speed" Binding="{Binding SpeedText}" Width="95"/>
-                    <DataGridTextColumn Header="Time left" Binding="{Binding TimeLeftText}" Width="85"/>
-                    <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="220" ElementStyle="{StaticResource StatusCell}"/>
+                    <DataGridTextColumn Header="Speed" Binding="{Binding SpeedText}" SortMemberPath="Speed" Width="95"/>
+                    <DataGridTextColumn Header="Time left" Binding="{Binding TimeLeftText}" SortMemberPath="TimeLeft" Width="110"/>
+                    <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" SortMemberPath="Status" Width="270" ElementStyle="{StaticResource StatusCell}"/>
                 </DataGrid.Columns>
             </DataGrid>
 
             <StackPanel x:Name="EmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
-                <TextBlock x:Name="EmptyTitle" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Ink}" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="EmptyTitle" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="EmptyHint" Style="{StaticResource Hint}" FontSize="13" TextAlignment="Center" Margin="0,8,0,0"/>
             </StackPanel>
         </Grid>

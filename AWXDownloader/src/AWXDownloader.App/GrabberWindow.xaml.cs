@@ -23,9 +23,12 @@ public partial class GrabberWindow : Window
             }
         }
         public event PropertyChangedEventHandler? PropertyChanged;
+
+        public override string ToString() => FileName; // what screen readers announce for the row
     }
 
     private readonly HttpClient _http;
+    private readonly DownloadManager _manager;
     private readonly ObservableCollection<ResultRow> _rows = new();
     private CancellationTokenSource? _scan;
 
@@ -33,11 +36,13 @@ public partial class GrabberWindow : Window
     public string PageUrl { get; private set; } = "";
     public bool StartNow { get; private set; }
 
-    /// <param name="http">A client that follows the app's proxy settings. This window disposes it.</param>
-    public GrabberWindow(HttpClient http)
+    public GrabberWindow(DownloadManager manager)
     {
         InitializeComponent();
-        _http = http;
+        L.Apply(this);
+        _manager = manager;
+        _http = manager.CreatePageClient(); // follows the app's proxy settings; disposed when this window closes
+        RefreshTemplates(null);
         Results.ItemsSource = _rows;
         Loaded += (_, _) => UrlBox.Focus();
         Closed += (_, _) =>
@@ -64,10 +69,10 @@ public partial class GrabberWindow : Window
         _rows.Clear();
         UpdateButtons();
         _scan = new CancellationTokenSource();
-        ScanButton.Content = "Stop";
-        SetStatus("Reading the page…", isError: false);
+        ScanButton.Content = L.T("Stop");
+        SetStatus(L.T("Reading the page…"), isError: false);
         var progress = new Progress<GrabberProgress>(p =>
-            SetStatus($"Read {p.PagesRead} page{(p.PagesRead == 1 ? "" : "s")}, found {p.FilesFound} file{(p.FilesFound == 1 ? "" : "s")} so far…", isError: false));
+            SetStatus(L.F("Pages read: {0}. Files found so far: {1}…", p.PagesRead, p.FilesFound), isError: false));
 
         try
         {
@@ -76,22 +81,22 @@ public partial class GrabberWindow : Window
                 _rows.Add(new ResultRow { FileName = file.FileName, Url = file.Url });
             PageUrl = options.StartUrl;
             SetStatus(files.Count == 0
-                ? "No files of those types were found. Try more file types, or search linked pages too."
-                : $"Found {files.Count} file{(files.Count == 1 ? "" : "s")}. Untick any you do not want.", isError: false);
+                ? L.T("No files of those types were found. Try more file types, or search linked pages too.")
+                : files.Count == 1 ? L.T("Found 1 file. Untick it if you do not want it.") : L.F("Found {0} files. Untick any you do not want.", files.Count), isError: false);
         }
         catch (OperationCanceledException)
         {
-            SetStatus("Scan stopped.", isError: false);
+            SetStatus(L.T("Scan stopped."), isError: false);
         }
         catch (Exception ex) when (ex is ArgumentException or DownloadFailedException or HttpRequestException)
         {
-            SetStatus(ex.Message, isError: true);
+            SetStatus(L.T(ex.Message), isError: true);
         }
         finally
         {
             _scan.Dispose();
             _scan = null;
-            ScanButton.Content = "Scan";
+            ScanButton.Content = L.T("Scan");
             UpdateButtons();
         }
     }
@@ -101,6 +106,62 @@ public partial class GrabberWindow : Window
         StatusText.Text = text;
         StatusText.Foreground = (System.Windows.Media.Brush)FindResource(isError ? "Danger" : "Muted");
     }
+
+    // ---- saved settings ----
+
+    private IEnumerable<CheckBox> TypeBoxes => TypesPanel.Children.OfType<CheckBox>();
+
+    private void RefreshTemplates(string? select)
+    {
+        var names = _manager.Settings.ScanTemplates.Select(t => t.Name).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+        TemplateBox.ItemsSource = names;
+        TemplateBox.SelectedItem = select is not null && names.Contains(select) ? select : null;
+        DeleteTemplateButton.IsEnabled = TemplateBox.SelectedItem is not null;
+    }
+
+    private void OnTemplateChosen(object sender, SelectionChangedEventArgs e)
+    {
+        if (DeleteTemplateButton is null) return; // raised while the window is still being built
+        DeleteTemplateButton.IsEnabled = TemplateBox.SelectedItem is not null;
+        if (_manager.Settings.ScanTemplates.FirstOrDefault(t => t.Name == TemplateBox.SelectedItem as string) is not { } template) return;
+        DepthBox.SelectedIndex = Math.Clamp(template.Depth, 0, DepthBox.Items.Count - 1);
+        SameSiteBox.IsChecked = template.SameSiteOnly;
+        foreach (var box in TypeBoxes) box.IsChecked = template.FileTypes.Contains(box.Uid); // Uid stays the same in every language
+        OtherBox.Text = template.OtherExtensions;
+    }
+
+    private void OnSaveTemplate(object sender, RoutedEventArgs e)
+    {
+        var dialog = new InputWindow(L.T("Save these settings"), L.T("Name for these settings"),
+            L.T("The file types, search depth and same-site choice are saved. The page address is not."),
+            TemplateBox.SelectedItem as string ?? "", L.T("Save"),
+            name => name.Length == 0 ? L.T("Enter a name.") : name.Length > 60 ? L.T("Use a shorter name.") : null) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+
+        var settings = _manager.Settings;
+        settings.ScanTemplates.RemoveAll(t => string.Equals(t.Name, dialog.Value, StringComparison.CurrentCultureIgnoreCase)); // same name replaces
+        settings.ScanTemplates.Add(new ScanTemplate
+        {
+            Name = dialog.Value,
+            Depth = DepthBox.SelectedIndex,
+            SameSiteOnly = SameSiteBox.IsChecked == true,
+            FileTypes = TypeBoxes.Where(b => b.IsChecked == true).Select(b => b.Uid).ToList(),
+            OtherExtensions = OtherBox.Text.Trim(),
+        });
+        _manager.UpdateSettings(settings);
+        RefreshTemplates(dialog.Value);
+    }
+
+    private void OnDeleteTemplate(object sender, RoutedEventArgs e)
+    {
+        if (TemplateBox.SelectedItem is not string name) return;
+        var settings = _manager.Settings;
+        settings.ScanTemplates.RemoveAll(t => t.Name == name);
+        _manager.UpdateSettings(settings);
+        RefreshTemplates(null);
+    }
+
+    private void OnMirror(object sender, RoutedEventArgs e) => new MirrorWindow(_manager, UrlBox.Text.Trim()) { Owner = Owner ?? this }.Show();
 
     private void OnSelectAll(object sender, RoutedEventArgs e)
     {
@@ -117,7 +178,7 @@ public partial class GrabberWindow : Window
         NowButton.IsEnabled = QueueButton.IsEnabled = chosen > 0;
         SelectAllBox.IsEnabled = _rows.Count > 0;
         SelectAllBox.IsChecked = _rows.Count > 0 && chosen == _rows.Count ? true : chosen == 0 ? false : null;
-        QueueButton.Content = chosen > 1 ? $"Add {chosen} to queue" : "Add to queue";
+        QueueButton.Content = chosen > 1 ? L.F("Add {0} to queue", chosen) : L.T("Add to queue");
     }
 
     private void OnNow(object sender, RoutedEventArgs e) => Finish(startNow: true);

@@ -27,7 +27,7 @@ while (true)
     {
         var request = JsonSerializer.Deserialize<IpcRequest>(body, Ipc.Json) ?? throw new JsonException("Empty message.");
         // A web browser may check on the app and send it downloads, nothing else (it must not be able to close it).
-        response = request.Type is "ping" or "add" or "show"
+        response = request.Type is "ping" or "add" or "addMany" or "show"
             ? await RelayAsync(request)
             : new IpcResponse(false, $"Unknown request '{request.Type}'.");
     }

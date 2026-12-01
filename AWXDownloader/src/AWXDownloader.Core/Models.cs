@@ -47,6 +47,15 @@ public sealed class DownloadItem
 
     public string Category { get; set; } = Core.Category.General;
 
+    /// <summary>For streams: the tallest picture wanted. Null uses the setting; 0 means the best available.</summary>
+    public int? MaxStreamHeight { get; set; }
+
+    /// <summary>For streams: the version actually chosen, for example "720p".</summary>
+    public string? QualityLabel { get; set; }
+
+    public ScanStatus ScanStatus { get; set; }
+    public string? ScanNote { get; set; }
+
     public Dictionary<string, string> Headers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public DownloadState State { get; set; } = DownloadState.Queued;
@@ -139,6 +148,18 @@ public sealed class Schedule
 
 public enum QueueFinishedAction { Nothing, CloseApp, Sleep, ShutDown }
 
+public enum AppTheme { System, Light, Dark }
+
+/// <summary>A saved set of page-scan choices, so a scan the user repeats is one click.</summary>
+public sealed class ScanTemplate
+{
+    public string Name { get; set; } = "";
+    public int Depth { get; set; }
+    public bool SameSiteOnly { get; set; } = true;
+    public List<string> FileTypes { get; set; } = new();
+    public string OtherExtensions { get; set; } = "";
+}
+
 /// <summary>A named group of file types, used to sort downloads into folders and to filter the list.</summary>
 public sealed class Category
 {
@@ -187,8 +208,27 @@ public sealed class Settings
     /// <summary>Full path to ffmpeg.exe. Empty means: look beside the app, then on the PATH.</summary>
     public string FfmpegPath { get; set; } = "";
 
+    /// <summary>Tallest picture to download for streams when a download does not say. 0 means the best available.</summary>
+    public int PreferredStreamHeight { get; set; }
+
     /// <summary>Repackage MPEG-TS streams as MP4 after download, when ffmpeg is available.</summary>
     public bool SaveStreamsAsMp4 { get; set; } = true;
+
+    /// <summary>Check each finished download with a virus scanner.</summary>
+    public bool ScanAfterDownload { get; set; }
+
+    /// <summary>Full path of the scanner to use. Empty means Windows Defender.</summary>
+    public string ScannerPath { get; set; } = "";
+
+    /// <summary>Arguments for a custom scanner; {file} stands for the downloaded file.</summary>
+    public string ScannerArguments { get; set; } = VirusScanner.DefaultCustomArguments;
+
+    public List<ScanTemplate> ScanTemplates { get; set; } = new();
+
+    public AppTheme Theme { get; set; } = AppTheme.System;
+
+    /// <summary>Language code such as "es". Empty means English.</summary>
+    public string Language { get; set; } = "";
 
     public SiteLogin? LoginFor(Uri address) => Logins.FirstOrDefault(l => l.UserName.Length > 0 && l.Matches(address.Host));
 
@@ -219,5 +259,10 @@ public sealed class Settings
         Proxy.Port = Math.Clamp(Proxy.Port, 1, 65535);
         Logins ??= new List<SiteLogin>();
         FfmpegPath ??= "";
+        ScannerPath ??= "";
+        if (string.IsNullOrWhiteSpace(ScannerArguments)) ScannerArguments = VirusScanner.DefaultCustomArguments;
+        ScanTemplates ??= new List<ScanTemplate>();
+        Language ??= "";
+        PreferredStreamHeight = Math.Max(0, PreferredStreamHeight);
     }
 }

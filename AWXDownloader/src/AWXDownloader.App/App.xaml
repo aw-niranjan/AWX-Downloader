@@ -12,11 +12,19 @@
         <SolidColorBrush x:Key="Ink" Color="#1B1F24"/>
         <SolidColorBrush x:Key="Muted" Color="#5B6472"/>
         <SolidColorBrush x:Key="Danger" Color="#B42318"/>
+        <!-- These are the light values. Theme.cs replaces every one of them at start-up and when the theme changes. -->
+        <SolidColorBrush x:Key="AccentFill" Color="#0F766E"/>
+        <SolidColorBrush x:Key="Hover" Color="#E7EAEE"/>
+        <SolidColorBrush x:Key="Pressed" Color="#D8DCE2"/>
+        <SolidColorBrush x:Key="Border" Color="#C9CED6"/>
+        <SolidColorBrush x:Key="Track" Color="#E3E6EB"/>
+        <SolidColorBrush x:Key="RowHover" Color="#F7F9FA"/>
+        <SolidColorBrush x:Key="Marker" Color="#F59E0B"/>
         <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
         <!-- Toolbar button: an icon glyph (Tag) followed by a label (Content). -->
         <Style x:Key="ToolButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Margin" Value="0,0,2,0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -33,10 +41,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E7EAEE"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#D8DCE2"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Pressed}"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.38"/>
@@ -48,9 +56,9 @@
         </Style>
 
         <Style x:Key="PlainButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
-            <Setter Property="Background" Value="{StaticResource Surface}"/>
-            <Setter Property="BorderBrush" Value="#C9CED6"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="MinWidth" Value="88"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -76,27 +84,20 @@
 
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource PlainButton}">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="{StaticResource Accent}"/>
-            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="Background" Value="{DynamicResource AccentFill}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentFill}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
-        <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="7,6"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="BorderBrush" Value="#C9CED6"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-        </Style>
-
         <Style x:Key="FieldLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
 
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>

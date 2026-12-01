@@ -1,11 +1,18 @@
 <Window x:Class="AWXDownloader.App.GrabberWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Find files on a web page" Width="760" Height="640" MinWidth="640" MinHeight="520"
-        Background="{StaticResource Surface}" FontFamily="Segoe UI"
+        Title="Find files on a web page" Width="800" Height="690" MinWidth="760" MinHeight="560"
+        Background="{DynamicResource Surface}" FontFamily="Segoe UI" Foreground="{DynamicResource Ink}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <DockPanel Margin="22,20,22,20">
         <StackPanel DockPanel.Dock="Top">
+            <DockPanel Margin="0,0,0,14" LastChildFill="False">
+                <TextBlock Text="Saved settings" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0"/>
+                <ComboBox x:Name="TemplateBox" Width="210" FontSize="13" SelectionChanged="OnTemplateChosen" AutomationProperties.Name="Saved settings"/>
+                <Button Style="{StaticResource PlainButton}" Content="Save these…" Click="OnSaveTemplate" Margin="8,0,0,0" ToolTip="Keep the choices below under a name, to reuse them later"/>
+                <Button x:Name="DeleteTemplateButton" Style="{StaticResource PlainButton}" Content="Delete" Click="OnDeleteTemplate" Margin="8,0,0,0" IsEnabled="False"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Save an offline copy…" Click="OnMirror" ToolTip="Save the site's pages so they can be read without a connection"/>
+            </DockPanel>
             <TextBlock Style="{StaticResource FieldLabel}" Text="Page address"/>
             <DockPanel>
                 <Button x:Name="ScanButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Scan" Click="OnScan" Margin="8,0,0,0" IsDefault="True"/>
@@ -14,12 +21,12 @@
 
             <TextBlock Style="{StaticResource FieldLabel}" Text="Look for" Margin="0,16,0,6"/>
             <WrapPanel x:Name="TypesPanel">
-                <CheckBox Content="Documents" Tag="pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,epub" IsChecked="True" Margin="0,0,16,6" FontSize="13"/>
-                <CheckBox Content="Pictures" Tag="jpg,jpeg,png,gif,webp,svg,bmp,tif,tiff" Margin="0,0,16,6" FontSize="13"/>
-                <CheckBox Content="Video" Tag="mp4,mkv,webm,mov,avi,wmv,flv,m4v" Margin="0,0,16,6" FontSize="13"/>
-                <CheckBox Content="Music" Tag="mp3,m4a,flac,wav,ogg,aac,wma" Margin="0,0,16,6" FontSize="13"/>
-                <CheckBox Content="Compressed" Tag="zip,rar,7z,gz,bz2,xz,tar,iso" IsChecked="True" Margin="0,0,16,6" FontSize="13"/>
-                <CheckBox Content="Programs" Tag="exe,msi,msix,apk,dmg,pkg,deb,rpm" Margin="0,0,16,6" FontSize="13"/>
+                <CheckBox Uid="Documents" Content="Documents" Tag="pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,epub" IsChecked="True" Margin="0,0,16,6" FontSize="13"/>
+                <CheckBox Uid="Pictures" Content="Pictures" Tag="jpg,jpeg,png,gif,webp,svg,bmp,tif,tiff" Margin="0,0,16,6" FontSize="13"/>
+                <CheckBox Uid="Video" Content="Video" Tag="mp4,mkv,webm,mov,avi,wmv,flv,m4v" Margin="0,0,16,6" FontSize="13"/>
+                <CheckBox Uid="Music" Content="Music" Tag="mp3,m4a,flac,wav,ogg,aac,wma" Margin="0,0,16,6" FontSize="13"/>
+                <CheckBox Uid="Compressed" Content="Compressed" Tag="zip,rar,7z,gz,bz2,xz,tar,iso" IsChecked="True" Margin="0,0,16,6" FontSize="13"/>
+                <CheckBox Uid="Programs" Content="Programs" Tag="exe,msi,msix,apk,dmg,pkg,deb,rpm" Margin="0,0,16,6" FontSize="13"/>
             </WrapPanel>
             <DockPanel Margin="0,4,0,0">
                 <TextBlock Text="Other file types" VerticalAlignment="Center" FontSize="13" Margin="0,0,8,0"/>
@@ -48,7 +55,7 @@
         </DockPanel>
 
         <DataGrid x:Name="Results" AutoGenerateColumns="False" HeadersVisibility="Column" GridLinesVisibility="None"
-                  RowHeight="30" BorderBrush="{StaticResource Line}" BorderThickness="1" Background="{StaticResource Surface}"
+                  RowHeight="30" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Surface}"
                   CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False" SelectionMode="Single" FontSize="13">
             <DataGrid.Columns>
                 <DataGridTemplateColumn Width="36">

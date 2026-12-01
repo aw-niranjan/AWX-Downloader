@@ -8,7 +8,11 @@ public sealed record HlsKey(Uri Uri, byte[]? Iv);
 /// <summary>One piece of the output file: a media segment or an initialization section.</summary>
 public sealed record HlsPart(Uri Uri, long? Offset, long? Length, HlsKey? Key, long Sequence);
 
-public sealed record HlsVariant(Uri Uri, long Bandwidth, string? Resolution, string? AudioGroup);
+public sealed record HlsVariant(Uri Uri, long Bandwidth, string? Resolution, string? AudioGroup)
+{
+    /// <summary>Picture height from a resolution such as "1280x720"; 0 when it is not stated.</summary>
+    public int Height => Resolution?.Split('x') is { Length: 2 } parts && int.TryParse(parts[1], out var height) ? height : 0;
+}
 
 /// <summary>An alternative audio track declared by a master playlist. No address means it is inside the video.</summary>
 public sealed record HlsAudio(string GroupId, Uri? Uri, bool IsDefault);

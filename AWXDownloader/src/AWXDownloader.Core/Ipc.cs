@@ -8,7 +8,7 @@ namespace AWXDownloader.Core;
 /// <summary>A message from the browser extension (via the native host) or from a second app instance.</summary>
 public sealed class IpcRequest
 {
-    /// <summary>"ping", "show", or "add".</summary>
+    /// <summary>"ping", "show", "add", "addMany" (a list of links to review) or "exit".</summary>
     public string Type { get; set; } = "";
     public string? Url { get; set; }
     public string? FileName { get; set; }
@@ -19,6 +19,23 @@ public sealed class IpcRequest
     public string? Cookies { get; set; }
     public string? UserAgent { get; set; }
     public string? PageTitle { get; set; }
+
+    /// <summary>For "addMany": the links collected from a page.</summary>
+    public List<string>? Urls { get; set; }
+
+    /// <summary>
+    /// For "exit": the folder of the copy that is asking. A running copy only obeys an exit request
+    /// that comes from its own folder, so an installer or build replacing one copy can never close another.
+    /// </summary>
+    public string? From { get; set; }
+
+    /// <summary>Whether an exit request sent from <see cref="From"/> applies to a copy running from <paramref name="ownFolder"/>.</summary>
+    public bool ExitAppliesTo(string ownFolder)
+    {
+        if (string.IsNullOrWhiteSpace(From)) return false;
+        static string Normal(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        return string.Equals(Normal(From), Normal(ownFolder), StringComparison.OrdinalIgnoreCase);
+    }
 
     private static DownloadKind? StreamKindOf(string? url)
     {
@@ -54,7 +71,6 @@ public sealed record IpcResponse(bool Ok, string? Error = null);
 
 public static class Ipc
 {
-    public const string PipeName = "AWXDownloader.Ipc.v1";
     private const int MaxLineBytes = 1024 * 1024;
 
     public static readonly JsonSerializerOptions Json = new()
@@ -65,9 +81,9 @@ public static class Ipc
     };
 
     /// <summary>Sends one request to the running app. Throws <see cref="TimeoutException"/> when it is not running.</summary>
-    public static async Task<IpcResponse> SendAsync(IpcRequest request, TimeSpan connectTimeout, string pipeName = PipeName, CancellationToken ct = default)
+    public static async Task<IpcResponse> SendAsync(IpcRequest request, TimeSpan connectTimeout, string? pipeName = null, CancellationToken ct = default)
     {
-        await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
+        await using var pipe = new NamedPipeClientStream(".", pipeName ?? AppIdentity.PipeName, PipeDirection.InOut,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         await pipe.ConnectAsync((int)connectTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
 
@@ -105,10 +121,10 @@ public sealed class IpcServer : IDisposable
     private readonly string _pipeName;
     private readonly CancellationTokenSource _stop = new();
 
-    public IpcServer(Func<IpcRequest, IpcResponse> handler, string pipeName = Ipc.PipeName)
+    public IpcServer(Func<IpcRequest, IpcResponse> handler, string? pipeName = null)
     {
         _handler = handler;
-        _pipeName = pipeName;
+        _pipeName = pipeName ?? AppIdentity.PipeName;
     }
 
     public void Start() => _ = Task.Run(AcceptLoopAsync);

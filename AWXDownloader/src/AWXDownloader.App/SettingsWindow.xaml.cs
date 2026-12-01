@@ -16,6 +16,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(Settings current)
     {
         InitializeComponent();
+        L.Apply(this);
         _current = current;
 
         FolderBox.Text = current.DefaultDirectory;
@@ -30,8 +31,21 @@ public partial class SettingsWindow : Window
         StartupBox.IsChecked = StartWithWindows.IsEnabled;
         FinishBox.SelectedIndex = (int)current.WhenQueueFinishes;
 
+        ThemeBox.SelectedIndex = (int)current.Theme;
+        var languages = L.Available();
+        LanguageBox.ItemsSource = languages;
+        LanguageBox.SelectedItem = languages.FirstOrDefault(l => l.Code.Equals(current.Language, StringComparison.OrdinalIgnoreCase)) ?? languages[0];
+
+        ScanBox.IsChecked = current.ScanAfterDownload;
+        ScannerBox.Text = current.ScannerPath;
+        ScannerArgsBox.Text = current.ScannerArguments;
+        UpdateScannerStatus();
+
         FfmpegBox.Text = current.FfmpegPath;
         Mp4Box.IsChecked = current.SaveStreamsAsMp4;
+        var heights = new[] { 0 }.Concat(StreamQualities.CommonHeights).ToList();
+        QualityBox.ItemsSource = heights.Select(h => h == 0 ? L.T("Best available") : L.F("Up to {0}p", h)).ToList();
+        QualityBox.SelectedIndex = Math.Max(0, heights.IndexOf(current.PreferredStreamHeight));
         UpdateFfmpegStatus();
 
         var proxy = current.Proxy;
@@ -40,7 +54,7 @@ public partial class SettingsWindow : Window
         ProxyHostBox.Text = proxy.Host;
         ProxyPortBox.Text = proxy.Port.ToString(CultureInfo.InvariantCulture);
         ProxyUserBox.Text = proxy.UserName;
-        if (proxy.PasswordProtected.Length > 0) ProxyHint.Text = "A proxy password is saved. Leave the password box empty to keep it.";
+        if (proxy.PasswordProtected.Length > 0) ProxyHint.Text = L.T("A proxy password is saved. Leave the password box empty to keep it.");
         ProxyPanel.IsEnabled = proxy.Mode == ProxyMode.Custom;
 
         _logins = current.Logins.Select(l => new SiteLogin { Host = l.Host, UserName = l.UserName, PasswordProtected = l.PasswordProtected }).ToList();
@@ -57,11 +71,42 @@ public partial class SettingsWindow : Window
         SchedulePanel.IsEnabled = schedule.Enabled;
     }
 
+    private void OnBrowserSetup(object sender, RoutedEventArgs e) => new BrowserSetupWindow { Owner = this }.ShowDialog();
+
+    // ---- virus scanner ----
+
+    private void OnScanToggled(object sender, RoutedEventArgs e)
+    {
+        if (ScanPanel is not null) UpdateScannerStatus();
+    }
+
+    private void OnScannerChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ScannerStatus is not null) UpdateScannerStatus();
+    }
+
+    private void OnBrowseScanner(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = L.T("Find the virus scanner program"), Filter = "*.exe|*.exe" };
+        if (dialog.ShowDialog(this) == true) ScannerBox.Text = dialog.FileName;
+    }
+
+    private void UpdateScannerStatus()
+    {
+        ScanPanel.IsEnabled = ScanBox.IsChecked == true;
+        var custom = ScannerBox.Text.Trim();
+        ScannerArgsPanel.Visibility = custom.Length > 0 ? Visibility.Visible : Visibility.Collapsed; // Defender needs no arguments from the user
+        ScannerStatus.Text = custom.Length > 0
+            ? File.Exists(custom) ? L.T("This program is run on each finished download. A result of 0 means clean; anything else is reported as a warning.") : L.T("There is no file at that location.")
+            : VirusScanner.LocateDefender() is not null ? L.T("Windows Defender will be used. To use another scanner, enter its program here.")
+            : L.T("Windows Defender was not found on this PC. Enter another scanner's program here.");
+    }
+
     // ---- ffmpeg ----
 
     private void OnBrowseFfmpeg(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Title = "Find ffmpeg.exe", Filter = "ffmpeg|ffmpeg.exe|Programs|*.exe" };
+        var dialog = new OpenFileDialog { Title = L.T("Find ffmpeg.exe"), Filter = "ffmpeg|ffmpeg.exe|Programs|*.exe" };
         if (dialog.ShowDialog(this) == true) FfmpegBox.Text = dialog.FileName;
     }
 
@@ -74,10 +119,10 @@ public partial class SettingsWindow : Window
     {
         var found = Ffmpeg.Locate(new Settings { FfmpegPath = FfmpegBox.Text.Trim() });
         FfmpegStatus.Text = found is not null
-            ? $"Found: {found}"
+            ? L.F("Found: {0}", found)
             : FfmpegBox.Text.Trim().Length > 0
-                ? "There is no file at that location."
-                : "Not found. Without it, DASH streams cannot be downloaded and files cannot be converted. Install it with: winget install Gyan.FFmpeg";
+                ? L.T("There is no file at that location.")
+                : L.T("Not found. Without it, DASH streams cannot be downloaded and files cannot be converted. Install it with: winget install Gyan.FFmpeg");
     }
 
     // ---- proxy and logins ----
@@ -130,7 +175,7 @@ public partial class SettingsWindow : Window
 
     private void OnBrowse(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Choose the default download folder" };
+        var dialog = new OpenFolderDialog { Title = L.T("Choose the default download folder") };
         if (Directory.Exists(FolderBox.Text)) dialog.InitialDirectory = FolderBox.Text;
         if (dialog.ShowDialog(this) == true) FolderBox.Text = dialog.FolderName;
     }
@@ -140,29 +185,41 @@ public partial class SettingsWindow : Window
         var folder = FolderBox.Text.Trim();
         if (folder.Length == 0 || !Path.IsPathFullyQualified(folder))
         {
-            ShowError("Choose a default download folder.");
+            ShowError(L.T("Choose a default download folder."));
             return;
         }
         if (!TryNumber(ConnectionsBox, 1, 32, out var connections))
         {
-            ShowError("Connections per file must be a whole number from 1 to 32.");
+            ShowError(L.T("Connections per file must be a whole number from 1 to 32."));
             return;
         }
         if (!TryNumber(ConcurrentBox, 1, 16, out var concurrent))
         {
-            ShowError("Downloads at once must be a whole number from 1 to 16.");
+            ShowError(L.T("Downloads at once must be a whole number from 1 to 16."));
             return;
         }
         if (!TryNumber(LimitBox, 0, 10_000_000, out var limit))
         {
-            ShowError("Speed limit must be a whole number of KB/s, or 0 for no limit.");
+            ShowError(L.T("Speed limit must be a whole number of KB/s, or 0 for no limit."));
+            return;
+        }
+
+        var scanner = ScannerBox.Text.Trim();
+        if (ScanBox.IsChecked == true && scanner.Length > 0 && !File.Exists(scanner))
+        {
+            ShowError(L.T("There is no file at the virus scanner's location. Clear the box to use Windows Defender."), tab: 2);
+            return;
+        }
+        if (ScanBox.IsChecked == true && scanner.Length == 0 && VirusScanner.LocateDefender() is null)
+        {
+            ShowError(L.T("Windows Defender was not found, so choose another virus scanner or turn the check off."), tab: 2);
             return;
         }
 
         var ffmpegPath = FfmpegBox.Text.Trim();
         if (ffmpegPath.Length > 0 && !File.Exists(ffmpegPath))
         {
-            ShowError("There is no file at the ffmpeg location. Clear the box to find ffmpeg automatically.");
+            ShowError(L.T("There is no file at the ffmpeg location. Clear the box to find ffmpeg automatically."));
             return;
         }
 
@@ -180,13 +237,13 @@ public partial class SettingsWindow : Window
         {
             if (!TryNumber(ProxyPortBox, 1, 65535, out var port))
             {
-                ShowError("The proxy port must be a number from 1 to 65535.", tab: 1);
+                ShowError(L.T("The proxy port must be a number from 1 to 65535."), tab: 1);
                 return;
             }
             proxy.Port = port;
             if (proxy.Address is null)
             {
-                ShowError("Enter the proxy's address, for example proxy.example.com.", tab: 1);
+                ShowError(L.T("Enter the proxy's address, for example proxy.example.com."), tab: 1);
                 return;
             }
         }
@@ -203,22 +260,22 @@ public partial class SettingsWindow : Window
         {
             if (!TryTime(StartBox.Text, out start))
             {
-                ShowError("Enter the start time as hours and minutes on the 24-hour clock, for example 01:30.", tab: 3);
+                ShowError(L.T("Enter the start time as hours and minutes on the 24-hour clock, for example 01:30."), tab: 3);
                 return;
             }
             if (useStop && !TryTime(StopBox.Text, out stop))
             {
-                ShowError("Enter the stop time as hours and minutes on the 24-hour clock, for example 07:00.", tab: 3);
+                ShowError(L.T("Enter the stop time as hours and minutes on the 24-hour clock, for example 07:00."), tab: 3);
                 return;
             }
             if (useStop && stop == start)
             {
-                ShowError("The stop time must be different from the start time.", tab: 3);
+                ShowError(L.T("The stop time must be different from the start time."), tab: 3);
                 return;
             }
             if (days.Count == 0)
             {
-                ShowError("Choose at least one day for the schedule.", tab: 3);
+                ShowError(L.T("Choose at least one day for the schedule."), tab: 3);
                 return;
             }
         }
@@ -238,7 +295,14 @@ public partial class SettingsWindow : Window
             KeepRunningInTray = TrayBox.IsChecked == true,
             WhenQueueFinishes = (QueueFinishedAction)Math.Max(0, FinishBox.SelectedIndex),
             FfmpegPath = ffmpegPath,
+            ScanAfterDownload = ScanBox.IsChecked == true,
+            ScannerPath = scanner,
+            ScannerArguments = ScannerArgsBox.Text.Trim(),
+            ScanTemplates = _current.ScanTemplates,
+            Theme = (AppTheme)Math.Max(0, ThemeBox.SelectedIndex),
+            Language = (LanguageBox.SelectedItem as L.LanguageInfo)?.Code ?? "",
             SaveStreamsAsMp4 = Mp4Box.IsChecked == true,
+            PreferredStreamHeight = QualityBox.SelectedIndex <= 0 ? 0 : StreamQualities.CommonHeights[QualityBox.SelectedIndex - 1],
             Proxy = proxy,
             Logins = _logins,
             Schedule = new Schedule { Enabled = scheduleOn, Start = start, UseStop = useStop, Stop = stop, Days = days },
@@ -249,7 +313,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
-            ShowError("Windows did not allow the start-up setting to be changed: " + ex.Message, tab: 2);
+            ShowError(L.F("Windows did not allow the start-up setting to be changed: {0}", ex.Message), tab: 2);
             return;
         }
         DialogResult = true;

@@ -99,6 +99,41 @@ public sealed class StreamDownloader
         try { Directory.Delete(workDirectory, recursive: true); } catch (IOException) { }
     }
 
+    /// <summary>The download's own limit, else the setting. Null means no limit.</summary>
+    private static int? MaxHeight(DownloadContext ctx)
+    {
+        var height = ctx.Item.MaxStreamHeight ?? ctx.Settings.PreferredStreamHeight;
+        return height > 0 ? height : null;
+    }
+
+    /// <summary>Reads a stream's playlist and reports the picture sizes it is offered in, without downloading it.</summary>
+    public async Task<IReadOnlyList<StreamQuality>> ListQualitiesAsync(string url, IReadOnlyDictionary<string, string>? headers, Settings settings, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+            throw new ArgumentException("Enter a web address that starts with http:// or https://.");
+
+        var item = new DownloadItem { Url = uri.AbsoluteUri };
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>()) item.Headers[name] = value;
+        var ctx = new DownloadContext { Item = item, Settings = new Settings { MaxRetries = 1, Logins = settings.Logins }, Limiter = new RateLimiter(), Checkpoint = _ => { } };
+
+        var text = (await GetTextAsync(ctx, uri, ct).ConfigureAwait(false)).TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+        if (text.StartsWith("#EXTM3U", StringComparison.Ordinal))
+        {
+            var playlist = HlsParser.Parse(text, uri);
+            // A playlist with no versions is the video itself: one quality, size unknown.
+            return playlist.IsMaster
+                ? StreamQualities.Summarize(playlist.Variants.Select(v => (v.Height, v.Bandwidth)))
+                : new[] { new StreamQuality(0, 0) };
+        }
+        if (text.StartsWith('<'))
+        {
+            var manifest = DashParser.Parse(text, uri);
+            var versions = manifest.Video.Count > 0 ? manifest.Video : manifest.Audio;
+            return StreamQualities.Summarize(versions.Select(r => (r.Height, r.Bandwidth)));
+        }
+        throw new DownloadFailedException("This address is not a video stream (an HLS or DASH playlist).");
+    }
+
     // ---- planning ------------------------------------------------------------------------
 
     private async Task<List<Track>> PlanHlsAsync(DownloadContext ctx, string text, Uri uri, string? ffmpeg, CancellationToken ct)
@@ -110,7 +145,8 @@ public sealed class StreamDownloader
         if (playlist.IsMaster)
         {
             var master = playlist;
-            var best = master.Variants.MaxBy(v => v.Bandwidth)!;
+            var best = StreamQualities.Choose(master.Variants, v => v.Height, v => v.Bandwidth, MaxHeight(ctx))!;
+            item.QualityLabel = new StreamQuality(best.Height, best.Bandwidth).Label;
             playlist = HlsParser.Parse(await GetTextAsync(ctx, best.Uri, ct).ConfigureAwait(false), best.Uri);
 
             // Sound delivered as its own playlist has to be fetched and joined to the picture.
@@ -145,7 +181,8 @@ public sealed class StreamDownloader
         if (manifest.Live)
             throw new NotSupportedException("Live streams are not supported; only finished recordings can be downloaded.");
 
-        var video = manifest.Video.OrderByDescending(r => r.Height).ThenByDescending(r => r.Bandwidth).FirstOrDefault();
+        var video = StreamQualities.Choose(manifest.Video, r => r.Height, r => r.Bandwidth, MaxHeight(ctx));
+        if (video is not null) ctx.Item.QualityLabel = new StreamQuality(video.Height, video.Bandwidth).Label;
         var audio = manifest.Audio.MaxBy(r => r.Bandwidth);
         if (video is null && audio is null)
             throw new DownloadFailedException("The manifest does not list any video or audio.");

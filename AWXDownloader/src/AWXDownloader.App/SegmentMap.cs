@@ -10,20 +10,14 @@ namespace AWXDownloader.App;
 /// </summary>
 public sealed class SegmentMap : FrameworkElement
 {
-    private static readonly Brush Track = Frozen(0xE3, 0xE6, 0xEB);
-    private static readonly Brush Done = Frozen(0x0F, 0x76, 0x6E);
-    private static readonly Brush Active = Frozen(0xF5, 0x9E, 0x0B);
+    // Looked up each time it draws, so a theme change shows at once.
+    private static Brush Track => Theme.Brush("Track");
+    private static Brush Done => Theme.Brush("Accent");
+    private static Brush Active => Theme.Brush("Marker");
 
     private IReadOnlyList<Segment> _segments = Array.Empty<Segment>();
     private long _total;
     private double? _fraction;
-
-    private static Brush Frozen(byte r, byte g, byte b)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
 
     /// <summary>Shows a file's segments. With no segments, <paramref name="fraction"/> fills the bar from the left instead.</summary>
     public void Update(IReadOnlyList<Segment> segments, long total, double? fraction)

@@ -1,11 +1,11 @@
 <Window x:Class="AWXDownloader.App.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Width="580" SizeToContent="Height" ResizeMode="NoResize"
-        Background="{StaticResource Surface}" FontFamily="Segoe UI"
+        Title="Settings" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{DynamicResource Surface}" FontFamily="Segoe UI" Foreground="{DynamicResource Ink}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <StackPanel Margin="22,18,22,20">
-        <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Background="Transparent" Padding="0,16,0,0" FontSize="13">
+        <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" Background="Transparent" Padding="0,16,0,0" FontSize="13">
             <TabItem Header="Downloads">
                 <StackPanel>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="Default download folder"/>
@@ -47,6 +47,10 @@
                     </DockPanel>
                     <TextBlock x:Name="FfmpegStatus" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
                     <CheckBox x:Name="Mp4Box" Margin="0,10,0,0" Content="Save video streams as MP4 when ffmpeg is available"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="Usual quality for video streams" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="QualityBox" Width="170" AutomationProperties.Name="Usual quality for video streams"/>
+                    </StackPanel>
                 </StackPanel>
             </TabItem>
 
@@ -76,7 +80,7 @@
                         <TextBox x:Name="ProxyHostBox" Grid.Column="2" ToolTip="Proxy address, for example proxy.example.com" AutomationProperties.Name="Proxy address"/>
                         <TextBox x:Name="ProxyPortBox" Grid.Column="4" ToolTip="Port, for example 8080" AutomationProperties.Name="Proxy port"/>
                         <TextBox x:Name="ProxyUserBox" Grid.Row="2" Grid.ColumnSpan="3" ToolTip="User name, if the proxy needs one" AutomationProperties.Name="Proxy user name"/>
-                        <PasswordBox x:Name="ProxyPasswordBox" Grid.Row="2" Grid.Column="4" Padding="7,6" BorderBrush="#C9CED6" ToolTip="Password, if the proxy needs one" AutomationProperties.Name="Proxy password"/>
+                        <PasswordBox x:Name="ProxyPasswordBox" Grid.Row="2" Grid.Column="4" Padding="7,6" BorderBrush="{DynamicResource Border}" ToolTip="Password, if the proxy needs one" AutomationProperties.Name="Proxy password"/>
                     </Grid>
                     <TextBlock x:Name="ProxyHint" Style="{StaticResource Hint}" Margin="20,5,0,0" Text="Second row: user name and password, only if the proxy asks for them."/>
 
@@ -87,7 +91,7 @@
                             <Button x:Name="EditLoginButton" Style="{StaticResource PlainButton}" Content="Edit…" Click="OnEditLogin" Margin="0,6,0,0"/>
                             <Button x:Name="RemoveLoginButton" Style="{StaticResource PlainButton}" Content="Remove" Click="OnRemoveLogin" Margin="0,6,0,0"/>
                         </StackPanel>
-                        <ListBox x:Name="LoginList" Height="104" BorderBrush="#C9CED6" SelectionChanged="OnLoginSelected" MouseDoubleClick="OnEditLogin" AutomationProperties.Name="Site logins"/>
+                        <ListBox x:Name="LoginList" Height="104" BorderBrush="{DynamicResource Border}" SelectionChanged="OnLoginSelected" MouseDoubleClick="OnEditLogin" AutomationProperties.Name="Site logins"/>
                     </DockPanel>
                     <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
                                Text="For sites that ask for a user name and password before a download starts. Passwords are stored encrypted for your Windows account. Only add logins for https sites: over plain http they can be read in transit."/>
@@ -96,13 +100,40 @@
 
             <TabItem Header="Behaviour">
                 <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Appearance" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ComboBox x:Name="ThemeBox" Width="160" AutomationProperties.Name="Appearance">
+                            <ComboBoxItem Content="Same as Windows"/>
+                            <ComboBoxItem Content="Light"/>
+                            <ComboBoxItem Content="Dark"/>
+                        </ComboBox>
+                        <TextBlock Text="Language" VerticalAlignment="Center" Margin="22,0,8,0"/>
+                        <ComboBox x:Name="LanguageBox" Width="160" DisplayMemberPath="Name" AutomationProperties.Name="Language"/>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,14" Text="A change of language takes effect the next time AWX Downloader starts."/>
                     <CheckBox x:Name="ConfirmBox" Content="Ask before starting a download sent from the browser"/>
+                    <Button Style="{StaticResource PlainButton}" Content="Browser extension…" Click="OnBrowserSetup" HorizontalAlignment="Left" Margin="28,8,0,0"/>
                     <CheckBox x:Name="ClipboardBox" Margin="0,10,0,0" Content="Offer to download when I copy a file's web address"/>
                     <CheckBox x:Name="NotifyBox" Margin="0,10,0,0" Content="Show a notification when a download finishes"/>
                     <CheckBox x:Name="TrayBox" Margin="0,10,0,0" Content="Keep running in the notification area when I close the window"/>
                     <TextBlock Style="{StaticResource Hint}" Margin="20,4,0,0" Text="Downloads and the schedule carry on in the background. Use Exit on the tray icon to quit."/>
                     <CheckBox x:Name="StartupBox" Margin="0,10,0,0" Content="Start AWX Downloader when I sign in to Windows"/>
                     <TextBlock Style="{StaticResource Hint}" Margin="20,4,0,0" Text="It starts in the notification area without opening a window."/>
+
+                    <CheckBox x:Name="ScanBox" Margin="0,14,0,0" Content="Check each finished download for viruses" Checked="OnScanToggled" Unchecked="OnScanToggled"/>
+                    <StackPanel x:Name="ScanPanel" Margin="20,8,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Browse…" Click="OnBrowseScanner" Margin="8,0,0,0"/>
+                            <TextBox x:Name="ScannerBox" TextChanged="OnScannerChanged" AutomationProperties.Name="Virus scanner program"
+                                     ToolTip="Full path to another scanner. Leave empty to use Windows Defender."/>
+                        </DockPanel>
+                        <TextBlock x:Name="ScannerStatus" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+                        <DockPanel x:Name="ScannerArgsPanel" Margin="0,8,0,0">
+                            <TextBlock Text="Its arguments" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="ScannerArgsBox" FontFamily="Consolas" AutomationProperties.Name="Scanner arguments"
+                                     ToolTip="What to pass to the scanner. {file} stands for the downloaded file."/>
+                        </DockPanel>
+                    </StackPanel>
                 </StackPanel>
             </TabItem>
 
@@ -144,7 +175,7 @@
             </TabItem>
         </TabControl>
 
-        <TextBlock x:Name="ErrorText" Foreground="{StaticResource Danger}" FontSize="12" Margin="0,14,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
+        <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Danger}" FontSize="12" Margin="0,14,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Style="{StaticResource PlainButton}" Content="Cancel" IsCancel="True" Margin="0,0,8,0"/>

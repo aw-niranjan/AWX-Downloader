@@ -179,10 +179,35 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'link', title: 'Download link with AWX Downloader', contexts: ['link'] });
     chrome.contextMenus.create({ id: 'media', title: 'Download this video or audio with AWX Downloader', contexts: ['video', 'audio'] });
+    chrome.contextMenus.create({ id: 'allLinks', title: 'Download all links on this page with AWX Downloader', contexts: ['page'] });
+    chrome.contextMenus.create({ id: 'selectedLinks', title: 'Download selected links with AWX Downloader', contexts: ['selection'] });
   });
 });
 
+// Asks the page script for its links, then hands the list to the app, which shows it for review.
+async function sendLinks(info, tab, selectionOnly) {
+  let links = [];
+  try {
+    const reply = await chrome.tabs.sendMessage(tab.id, { cmd: 'collectLinks', selectionOnly }, { frameId: info.frameId ?? 0 });
+    links = reply?.links ?? [];
+  } catch {
+    // The page script is not there: a browser page, the web store, or a tab opened before the extension was loaded.
+    await flagProblem(tab?.id, 'Links cannot be read from this page. If it was open before the extension was added, reload it.');
+    return;
+  }
+  if (links.length === 0) {
+    await flagProblem(tab?.id, selectionOnly ? 'There are no links in the selected text.' : 'There are no links on this page.');
+    return;
+  }
+  const reply = await sendToApp({ type: 'addMany', urls: links, referrer: info.pageUrl || tab?.url || '' });
+  if (!reply.ok) await flagProblem(tab?.id, reply.error);
+}
+
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
+  if (info.menuItemId === 'allLinks' || info.menuItemId === 'selectedLinks') {
+    if (tab?.id !== undefined) await sendLinks(info, tab, info.menuItemId === 'selectedLinks');
+    return;
+  }
   const url = info.menuItemId === 'link' ? info.linkUrl : info.srcUrl;
   if (!url || !/^https?:/i.test(url)) {
     await flagProblem(tab?.id, 'This item is played from inside the page and has no address to download. Open the AWX Downloader button to see streams found on this page.');
@@ -203,9 +228,14 @@ async function flagProblem(tabId, message) {
 
 // ---- popup -------------------------------------------------------------------------------
 
-chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
   (async () => {
     switch (message?.cmd) {
+      case 'pageMedia': {
+        // From the button on a page: the streams noticed in that tab.
+        const key = `tab:${sender.tab?.id}`;
+        return { media: (await chrome.storage.session.get(key))[key] ?? [] };
+      }
       case 'state': {
         const key = `tab:${message.tabId}`;
         const [settings, stored, app] = await Promise.all([
@@ -213,10 +243,14 @@ chrome.runtime.onMessage.addListener((message, _sender, respond) => {
           chrome.storage.session.get(key),
           sendToApp({ type: 'ping' }),
         ]);
-        return { capture: settings.capture, media: stored[key] ?? [], app };
+        const { pageButton } = await chrome.storage.local.get({ pageButton: true });
+        return { capture: settings.capture, pageButton, media: stored[key] ?? [], app };
       }
       case 'setCapture':
         await chrome.storage.local.set({ capture: Boolean(message.value) });
+        return { ok: true };
+      case 'setPageButton':
+        await chrome.storage.local.set({ pageButton: Boolean(message.value) });
         return { ok: true };
       case 'download':
         return handOver({

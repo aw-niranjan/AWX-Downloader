@@ -13,10 +13,11 @@ public partial class CountdownWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private int _secondsLeft = 30;
 
-    /// <param name="action">What is about to happen, phrased to follow "is about to", e.g. "shut down this PC".</param>
+    /// <param name="action">The full warning sentence, already translated, with {0} where the seconds go.</param>
     public CountdownWindow(string action, string nowLabel)
     {
         InitializeComponent();
+        L.Apply(this);
         _action = action;
         NowButton.Content = nowLabel;
         UpdateText();
@@ -36,7 +37,7 @@ public partial class CountdownWindow : Window
     }
 
     private void UpdateText() =>
-        CountdownText.Text = $"AWX Downloader is about to {_action} in {_secondsLeft} second{(_secondsLeft == 1 ? "" : "s")}. Choose Cancel to stop that.";
+        CountdownText.Text = string.Format(_action, _secondsLeft);
 
     private void OnNow(object sender, RoutedEventArgs e) => DialogResult = true;
 }

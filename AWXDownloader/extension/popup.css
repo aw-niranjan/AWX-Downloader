@@ -43,7 +43,7 @@ h2 { margin: 16px 0 6px; font-size: 12px; font-weight: 650; color: var(--muted);
 .status.ok::before { background: var(--accent); }
 .status.off::before { background: var(--danger); }
 
-.toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 9px 10px; border-radius: 8px; background: var(--canvas); cursor: pointer; }
+.toggle { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 10px; border-radius: 8px; background: var(--canvas); cursor: pointer; }
 .toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 
 .hint { margin: 0; color: var(--muted); }

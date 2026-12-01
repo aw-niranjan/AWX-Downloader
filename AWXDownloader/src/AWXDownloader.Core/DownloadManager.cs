@@ -8,7 +8,8 @@ public sealed record AddRequest(
     string? Directory = null,
     string? FileName = null,
     DownloadKind Kind = DownloadKind.File,
-    IReadOnlyDictionary<string, string>? Headers = null);
+    IReadOnlyDictionary<string, string>? Headers = null,
+    int? MaxStreamHeight = null);
 
 /// <summary>Owns the download list: queueing, concurrency, pause and resume, scheduling and persistence.</summary>
 public sealed class DownloadManager : IDisposable
@@ -60,6 +61,9 @@ public sealed class DownloadManager : IDisposable
     /// </summary>
     public event Action? QueueFinished;
 
+    /// <summary>Raised when a virus scan of a finished download ends. May fire on any thread.</summary>
+    public event Action<DownloadItem>? ItemScanned;
+
     /// <summary>Clock used by the scheduler; replaceable in tests.</summary>
     public Func<DateTime> Now { get; set; } = () => DateTime.Now;
 
@@ -81,6 +85,7 @@ public sealed class DownloadManager : IDisposable
         {
             // Nothing is running after a restart; whatever was in flight waits for the user.
             if (item.State is DownloadState.Starting or DownloadState.Downloading) item.State = DownloadState.Paused;
+            if (item.ScanStatus == ScanStatus.Scanning) item.ScanStatus = ScanStatus.NotScanned; // the app closed mid-scan
             item.Headers = new Dictionary<string, string>(item.Headers ?? new(), StringComparer.OrdinalIgnoreCase);
             item.Segments ??= new List<Segment>();
             _items.Add(item);
@@ -93,11 +98,24 @@ public sealed class DownloadManager : IDisposable
     /// <summary>A client for reading web pages that goes through the same proxy as downloads. The caller disposes it.</summary>
     public HttpClient CreatePageClient() => Http.CreateClient(_proxy);
 
+    /// <summary>The shared speed limit and proxy, for work done outside the download list (such as copying a site).</summary>
+    public SiteMirror CreateSiteMirror() => new(Http.CreateClient(_proxy), Limiter);
+
     /// <summary>Where ffmpeg was found, or null when it is not available.</summary>
     public string? FfmpegPath => Ffmpeg.Locate(Settings);
 
-    public static string DefaultDataDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AWX Downloader");
+    public static string DefaultDataDirectory => AppIdentity.DataDirectory;
+
+    /// <summary>The download already in the list for this address, if any (the most recent when there are several).</summary>
+    public DownloadItem? FindByUrl(string url)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri)) return null;
+        lock (_gate) return _items.LastOrDefault(i => string.Equals(i.Url, uri.AbsoluteUri, StringComparison.Ordinal));
+    }
+
+    /// <summary>Reads the picture sizes a stream offers, using the app's proxy and saved logins.</summary>
+    public Task<IReadOnlyList<StreamQuality>> ListStreamQualitiesAsync(string url, IReadOnlyDictionary<string, string>? headers, CancellationToken ct) =>
+        _streams.ListQualitiesAsync(url, headers, Settings, ct);
 
     public IReadOnlyList<DownloadItem> Items
     {
@@ -123,6 +141,7 @@ public sealed class DownloadManager : IDisposable
             FileNameFixed = !string.IsNullOrWhiteSpace(request.FileName),
             AutoStart = startNow,
             State = DownloadState.Queued,
+            MaxStreamHeight = request.MaxStreamHeight,
         };
         item.FileName = item.FileNameFixed ? FileNaming.Sanitize(request.FileName) : FileNaming.FromUrl(item.Url);
         if (item.DirectoryFixed) item.Directory = Path.GetFullPath(request.Directory!);
@@ -341,8 +360,33 @@ public sealed class DownloadManager : IDisposable
             Pump();
             Save();
             Changed?.Invoke();
-            if (completed) ItemCompleted?.Invoke(item);
+            if (completed)
+            {
+                ItemCompleted?.Invoke(item);
+                if (Settings.ScanAfterDownload) _ = Task.Run(() => ScanAsync(item));
+            }
         }
+    }
+
+    /// <summary>Checks a finished download for viruses. It runs after the download's slot is freed, so it never holds up the queue.</summary>
+    public async Task ScanAsync(DownloadItem item)
+    {
+        if (item.State != DownloadState.Completed) return;
+        item.ScanStatus = ScanStatus.Scanning;
+        item.ScanNote = null;
+        Changed?.Invoke();
+        try
+        {
+            (item.ScanStatus, item.ScanNote) = await VirusScanner.ScanAsync(item.FinalPath, Settings, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            (item.ScanStatus, item.ScanNote) = (ScanStatus.Failed, ex.Message);
+        }
+        if (_disposed) return;
+        Save();
+        Changed?.Invoke();
+        ItemScanned?.Invoke(item);
     }
 
     private void Tick()

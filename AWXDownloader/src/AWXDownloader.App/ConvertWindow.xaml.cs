@@ -15,10 +15,11 @@ public partial class ConvertWindow : Window
     public ConvertWindow(string ffmpeg, string input)
     {
         InitializeComponent();
+        L.Apply(this);
         _ffmpeg = ffmpeg;
         _input = input;
         NameText.Text = Path.GetFileName(input);
-        PresetBox.ItemsSource = Enum.GetValues<ConversionPreset>().Select(Ffmpeg.DescribePreset).ToList();
+        PresetBox.ItemsSource = Enum.GetValues<ConversionPreset>().Select(p => L.T(Ffmpeg.DescribePreset(p))).ToList();
         PresetBox.SelectedIndex = 0;
     }
 
@@ -31,30 +32,30 @@ public partial class ConvertWindow : Window
         Progress.Visibility = Visibility.Visible;
         Progress.IsIndeterminate = true;
         Progress.Value = 0;
-        SetStatus("Converting…", isError: false);
+        SetStatus(L.T("Converting…"), isError: false);
 
         var progress = new Progress<double>(value =>
         {
             Progress.IsIndeterminate = false;
             Progress.Value = value;
-            if (_running is not null) SetStatus($"Converting… {Math.Floor(value * 100):0}%", isError: false);
+            if (_running is not null) SetStatus(L.F("Converting… {0}%", Math.Floor(value * 100)), isError: false);
         });
 
         try
         {
             _output = await Task.Run(() => Ffmpeg.ConvertAsync(_ffmpeg, _input, preset, progress, _running.Token));
             Progress.Value = 1;
-            SetStatus($"Saved as {Path.GetFileName(_output)}", isError: false);
+            SetStatus(L.F("Saved as {0}", Path.GetFileName(_output)), isError: false);
             ShowButton.Visibility = Visibility.Visible;
         }
         catch (OperationCanceledException)
         {
-            SetStatus("Conversion cancelled. Nothing was saved.", isError: false);
+            SetStatus(L.T("Conversion cancelled. Nothing was saved."), isError: false);
             Progress.Visibility = Visibility.Hidden;
         }
         catch (DownloadFailedException ex)
         {
-            SetStatus(ex.Message, isError: true);
+            SetStatus(L.T(ex.Message), isError: true);
             Progress.Visibility = Visibility.Hidden;
         }
         finally
@@ -63,7 +64,7 @@ public partial class ConvertWindow : Window
             _running = null;
             Progress.IsIndeterminate = false;
             ConvertButton.IsEnabled = PresetBox.IsEnabled = true;
-            CloseButton.Content = "Close";
+            CloseButton.Content = L.T("Close");
         }
     }
 
