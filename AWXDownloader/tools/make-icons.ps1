@@ -76,6 +76,13 @@ $icoPath = Join-Path $root 'src\AWXDownloader.App\app.ico'
 [System.IO.File]::WriteAllBytes($icoPath, $ico.ToArray())
 Write-Host "Wrote $icoPath"
 
+# --- logo for the README ---
+$docs = Join-Path $root 'docs'
+New-Item -ItemType Directory -Force $docs | Out-Null
+$logoPath = Join-Path $docs 'logo.png'
+[System.IO.File]::WriteAllBytes($logoPath, (Get-PngBytes (New-IconBitmap 256)))
+Write-Host "Wrote $logoPath"
+
 # --- extension icons ---
 $iconDir = Join-Path $root 'extension\icons'
 New-Item -ItemType Directory -Force $iconDir | Out-Null
