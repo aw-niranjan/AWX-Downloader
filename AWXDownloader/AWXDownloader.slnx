@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AWXDownloader.App/AWXDownloader.App.csproj" />
+    <Project Path="src/AWXDownloader.Core/AWXDownloader.Core.csproj" />
+    <Project Path="src/AWXDownloader.NativeHost/AWXDownloader.NativeHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AWXDownloader.Tests/AWXDownloader.Tests.csproj" />
+  </Folder>
+</Solution>

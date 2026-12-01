@@ -1,0 +1,154 @@
+<Window x:Class="AWXDownloader.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Settings" Width="580" SizeToContent="Height" ResizeMode="NoResize"
+        Background="{StaticResource Surface}" FontFamily="Segoe UI"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <StackPanel Margin="22,18,22,20">
+        <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{StaticResource Line}" Background="Transparent" Padding="0,16,0,0" FontSize="13">
+            <TabItem Header="Downloads">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Default download folder"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Browse…" Click="OnBrowse" Margin="8,0,0,0"/>
+                        <TextBox x:Name="FolderBox"/>
+                    </DockPanel>
+                    <CheckBox x:Name="SortBox" Margin="0,10,0,0" Content="Sort downloads into subfolders by type (Video, Music, Documents…)"/>
+
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Connections per file"/>
+                            <TextBox x:Name="ConnectionsBox"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0" Text="1 to 32. More can be faster on servers that allow it."/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Downloads at once"/>
+                            <TextBox x:Name="ConcurrentBox"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0" Text="1 to 16. The rest wait their turn."/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Speed limit (KB/s)"/>
+                            <TextBox x:Name="LimitBox"/>
+                            <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0" Text="Shared by all downloads. 0 means no limit."/>
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="ffmpeg (for video streams and converting)" Margin="0,18,0,5"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Browse…" Click="OnBrowseFfmpeg" Margin="8,0,0,0"/>
+                        <TextBox x:Name="FfmpegBox" TextChanged="OnFfmpegChanged" ToolTip="Full path to ffmpeg.exe. Leave empty to find it automatically."/>
+                    </DockPanel>
+                    <TextBlock x:Name="FfmpegStatus" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+                    <CheckBox x:Name="Mp4Box" Margin="0,10,0,0" Content="Save video streams as MP4 when ffmpeg is available"/>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Network">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Proxy"/>
+                    <RadioButton x:Name="ProxySystem" GroupName="Proxy" Content="Use the Windows proxy settings" Checked="OnProxyModeChanged"/>
+                    <RadioButton x:Name="ProxyNone" GroupName="Proxy" Content="Connect directly, without a proxy" Margin="0,7,0,0" Checked="OnProxyModeChanged"/>
+                    <RadioButton x:Name="ProxyCustom" GroupName="Proxy" Content="Use this proxy:" Margin="0,7,0,0" Checked="OnProxyModeChanged"/>
+                    <Grid x:Name="ProxyPanel" Margin="20,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="80"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/>
+                            <RowDefinition Height="8"/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <ComboBox x:Name="ProxyKindBox" Grid.Column="0" VerticalContentAlignment="Center" AutomationProperties.Name="Proxy type">
+                            <ComboBoxItem Content="HTTP"/>
+                            <ComboBoxItem Content="SOCKS5"/>
+                        </ComboBox>
+                        <TextBox x:Name="ProxyHostBox" Grid.Column="2" ToolTip="Proxy address, for example proxy.example.com" AutomationProperties.Name="Proxy address"/>
+                        <TextBox x:Name="ProxyPortBox" Grid.Column="4" ToolTip="Port, for example 8080" AutomationProperties.Name="Proxy port"/>
+                        <TextBox x:Name="ProxyUserBox" Grid.Row="2" Grid.ColumnSpan="3" ToolTip="User name, if the proxy needs one" AutomationProperties.Name="Proxy user name"/>
+                        <PasswordBox x:Name="ProxyPasswordBox" Grid.Row="2" Grid.Column="4" Padding="7,6" BorderBrush="#C9CED6" ToolTip="Password, if the proxy needs one" AutomationProperties.Name="Proxy password"/>
+                    </Grid>
+                    <TextBlock x:Name="ProxyHint" Style="{StaticResource Hint}" Margin="20,5,0,0" Text="Second row: user name and password, only if the proxy asks for them."/>
+
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Site logins" Margin="0,18,0,5"/>
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                            <Button Style="{StaticResource PlainButton}" Content="Add…" Click="OnAddLogin"/>
+                            <Button x:Name="EditLoginButton" Style="{StaticResource PlainButton}" Content="Edit…" Click="OnEditLogin" Margin="0,6,0,0"/>
+                            <Button x:Name="RemoveLoginButton" Style="{StaticResource PlainButton}" Content="Remove" Click="OnRemoveLogin" Margin="0,6,0,0"/>
+                        </StackPanel>
+                        <ListBox x:Name="LoginList" Height="104" BorderBrush="#C9CED6" SelectionChanged="OnLoginSelected" MouseDoubleClick="OnEditLogin" AutomationProperties.Name="Site logins"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                               Text="For sites that ask for a user name and password before a download starts. Passwords are stored encrypted for your Windows account. Only add logins for https sites: over plain http they can be read in transit."/>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Behaviour">
+                <StackPanel>
+                    <CheckBox x:Name="ConfirmBox" Content="Ask before starting a download sent from the browser"/>
+                    <CheckBox x:Name="ClipboardBox" Margin="0,10,0,0" Content="Offer to download when I copy a file's web address"/>
+                    <CheckBox x:Name="NotifyBox" Margin="0,10,0,0" Content="Show a notification when a download finishes"/>
+                    <CheckBox x:Name="TrayBox" Margin="0,10,0,0" Content="Keep running in the notification area when I close the window"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="20,4,0,0" Text="Downloads and the schedule carry on in the background. Use Exit on the tray icon to quit."/>
+                    <CheckBox x:Name="StartupBox" Margin="0,10,0,0" Content="Start AWX Downloader when I sign in to Windows"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="20,4,0,0" Text="It starts in the notification area without opening a window."/>
+                </StackPanel>
+            </TabItem>
+
+            <TabItem Header="Queue and schedule">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="When the queue finishes" VerticalAlignment="Center" FontWeight="SemiBold" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="FinishBox" Width="230">
+                            <ComboBoxItem Content="do nothing"/>
+                            <ComboBoxItem Content="close AWX Downloader"/>
+                            <ComboBoxItem Content="put this PC to sleep"/>
+                            <ComboBoxItem Content="shut down this PC"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="You get a 30-second warning with a Cancel button first. This applies every time the queue finishes, until you change it back."/>
+
+                    <CheckBox x:Name="ScheduleBox" Margin="0,20,0,0" FontWeight="SemiBold" Content="Start the queue on a schedule"
+                              Checked="OnScheduleToggled" Unchecked="OnScheduleToggled"/>
+                    <StackPanel x:Name="SchedulePanel" Margin="20,10,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Start at" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBox x:Name="StartBox" Width="64" ToolTip="24-hour time, for example 01:30"/>
+                            <CheckBox x:Name="StopCheck" Content="and stop at" VerticalAlignment="Center" Margin="18,0,8,0"/>
+                            <TextBox x:Name="StopBox" Width="64" ToolTip="24-hour time, for example 07:00"/>
+                        </StackPanel>
+                        <StackPanel x:Name="DaysPanel" Orientation="Horizontal" Margin="0,12,0,0">
+                            <CheckBox Content="Mon" Tag="Monday" Margin="0,0,12,0"/>
+                            <CheckBox Content="Tue" Tag="Tuesday" Margin="0,0,12,0"/>
+                            <CheckBox Content="Wed" Tag="Wednesday" Margin="0,0,12,0"/>
+                            <CheckBox Content="Thu" Tag="Thursday" Margin="0,0,12,0"/>
+                            <CheckBox Content="Fri" Tag="Friday" Margin="0,0,12,0"/>
+                            <CheckBox Content="Sat" Tag="Saturday" Margin="0,0,12,0"/>
+                            <CheckBox Content="Sun" Tag="Sunday"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
+                                   Text="AWX Downloader must be running at the start time (the notification area counts). Downloads added with “Add to queue” wait for it. Times use the 24-hour clock."/>
+                    </StackPanel>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+
+        <TextBlock x:Name="ErrorText" Foreground="{StaticResource Danger}" FontSize="12" Margin="0,14,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Style="{StaticResource PlainButton}" Content="Cancel" IsCancel="True" Margin="0,0,8,0"/>
+            <Button Style="{StaticResource PrimaryButton}" Content="Save" Click="OnSave" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

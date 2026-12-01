@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>AWX Downloader</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>AWX Downloader</h1>
+    <p id="status" class="status" role="status">Checking…</p>
+  </header>
+
+  <label class="toggle">
+    <input type="checkbox" id="capture">
+    <span>Send browser downloads to AWX Downloader</span>
+  </label>
+
+  <section aria-labelledby="media-heading">
+    <h2 id="media-heading">Video and audio on this page</h2>
+    <p id="empty" class="hint">Nothing found yet. Start playing the video, then open this panel again. Sites that protect their videos will not show anything here.</p>
+    <ul id="media"></ul>
+  </section>
+
+  <p id="message" class="message" role="alert" hidden></p>
+
+  <script src="popup.js"></script>
+</body>
+</html>

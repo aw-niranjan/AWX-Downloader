@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "AWX Downloader Integration",
+  "version": "1.0.0",
+  "description": "Sends downloads and videos from the browser to the AWX Downloader download manager.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1KdqhBBFDmVsYULfWxilwL4L4+ubpGSukBkVaLCT0xMnsES+eb6o3moW3zIGV/A2NRCsau7r3g41YbTcPIEQp9zg064YNF52peXYaXURLk/j2sUYvRXXFVsHTX79Bz/FQwt1KALFe6gBPnVwV2y0rT4xiqEt0VjvPSv3v57duH+o0QLsvwRMg0r4rJLdxVQ9ZQ2/w43f0BPA48AMvuqAvmpiaQAG1fgIdD9E0PVcMmhn3e+HqxFb50S5VqL/47Po4IHUB60ioTXCtBu1km+mxlvyEviatok9EEN1bUqi9nSuySc1WB2HvFRz3gsLd1Nj8y6eI3dTgh+Jyt7Nk8k/kwIDAQAB",
+  "minimum_chrome_version": "109",
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "AWX Downloader",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "permissions": [
+    "downloads",
+    "nativeMessaging",
+    "contextMenus",
+    "webRequest",
+    "storage",
+    "cookies",
+    "tabs"
+  ],
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "author": "Analytica Works"
+}

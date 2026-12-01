@@ -1,0 +1,9 @@
+bin/
+obj/
+dist/
+.vs/
+*.user
+
+# Private key that fixes the browser extension's ID. Needed to package the extension; never publish it.
+extension-signing-key.pem
+idmman*.exe

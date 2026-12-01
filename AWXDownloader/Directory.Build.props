@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Product>AWX Downloader</Product>
+    <Company>Analytica Works</Company>
+    <Authors>Analytica Works</Authors>
+    <Copyright>© Analytica Works</Copyright>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+</Project>

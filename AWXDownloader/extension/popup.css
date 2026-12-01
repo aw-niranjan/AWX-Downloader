@@ -1,0 +1,73 @@
+:root {
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --ink: #1b1f24;
+  --muted: #5b6472;
+  --line: #e2e5ea;
+  --surface: #ffffff;
+  --canvas: #f4f5f7;
+  --danger: #b42318;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #2dd4bf;
+    --accent-dark: #5eead4;
+    --ink: #eceff3;
+    --muted: #a3acba;
+    --line: #333a44;
+    --surface: #1c2128;
+    --canvas: #262c35;
+    --danger: #ff8a7a;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  width: 340px;
+  margin: 0;
+  padding: 14px 16px 16px;
+  font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+h1 { margin: 0; font-size: 16px; font-weight: 650; }
+h2 { margin: 16px 0 6px; font-size: 12px; font-weight: 650; color: var(--muted); }
+
+.status { margin: 0; font-size: 12px; color: var(--muted); text-align: right; }
+.status::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--muted); }
+.status.ok::before { background: var(--accent); }
+.status.off::before { background: var(--danger); }
+
+.toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 9px 10px; border-radius: 8px; background: var(--canvas); cursor: pointer; }
+.toggle input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+.hint { margin: 0; color: var(--muted); }
+
+ul { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
+li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+.entry { flex: 1; min-width: 0; }
+.entry .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry .kind { font-size: 12px; color: var(--muted); }
+
+button {
+  flex: none;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--surface);
+  background: var(--accent);
+  cursor: pointer;
+}
+button:hover { background: var(--accent-dark); }
+button:disabled { opacity: 0.5; cursor: default; }
+button:focus-visible, .toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.message { margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--canvas); color: var(--danger); }
