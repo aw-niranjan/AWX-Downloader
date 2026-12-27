@@ -115,8 +115,8 @@ Run **`AWXDownloader-Setup-1.1.0.exe`**. It installs for your account only (no a
 **You need:** Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```powershell
-git clone https://github.com/aw-niranjan/IDM.git
-cd IDM\AWXDownloader
+git clone https://github.com/aw-niranjan/AWX-Downloader.git
+cd AWX-Downloader\AWXDownloader
 
 .\build.ps1                      # runs the tests, then publishes to dist\app
 .\dist\app\AWXDownloader.exe

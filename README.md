@@ -40,8 +40,8 @@
 ## 🚀 Quick start
 
 ```powershell
-git clone https://github.com/aw-niranjan/IDM.git
-cd IDM\AWXDownloader
+git clone https://github.com/aw-niranjan/AWX-Downloader.git
+cd AWX-Downloader\AWXDownloader
 
 .\build.ps1                      # runs the tests, then publishes to dist\app
 .\dist\app\AWXDownloader.exe
