@@ -49,6 +49,10 @@ cd AWX-Downloader\AWXDownloader
 
 Everything else, including the installer, the browser extension and video streams, is covered in the **[full documentation](AWXDownloader/README.md)**.
 
+## 📄 License
+
+AWX Downloader is open source under the [MIT License](LICENSE). You're free to use, modify and share it.
+
 ---
 
 <div align="center">
